@@ -1,0 +1,1098 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0d151d">
+  <title>Cayo Perico Loot Planner</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --page: #0d151d;
+      --panel: #121e28;
+      --raised: #172630;
+      --border: #2b3d49;
+      --text: #eef4f6;
+      --muted: #bac9d0;
+      --quiet: #8498a6;
+      --mint: #76e2bd;
+      --mint-dark: #183e35;
+      --amber: #f1c878;
+      --body: 'Segoe UI', system-ui, sans-serif;
+      --heading: Bahnschrift, 'Segoe UI', system-ui, sans-serif;
+      --mono: Consolas, 'Liberation Mono', monospace;
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; background: var(--page); color: var(--text); font: 16px/1.45 var(--body); }
+    button, input { font: inherit; }
+    button { color: inherit; }
+    button:not(:disabled), summary { cursor: pointer; }
+    button, a, summary, input { touch-action: manipulation; }
+    button:focus-visible, a:focus-visible, summary:focus-visible, input:focus-visible + span {
+      outline: 2px solid var(--mint); outline-offset: 3px;
+    }
+    a { color: var(--mint); text-underline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    .topbar { background: #111d26; border-bottom: 1px solid var(--border); }
+    .topbar-inner, .workspace, .site-footer { width: min(1512px, calc(100% - 80px)); margin-inline: auto; }
+    .topbar-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 76px; }
+    .loot-stops {
+      display: flex; align-items: baseline; gap: 9px; min-width: 0; padding: 6px 10px;
+      border: 1px solid #35534f; border-radius: 7px; background: #152a2d;
+    }
+    .loot-stops-label { color: var(--muted); font-size: 13px; white-space: nowrap; }
+    .stop-sequence { display: flex; flex-wrap: wrap; align-items: baseline; row-gap: 3px; margin: 0; padding: 0; list-style: none; }
+    .loot-stops li { color: var(--text); font-size: 15px; font-weight: 600; white-space: nowrap; }
+    .loot-stops li:first-child { color: var(--mint); }
+    .stop-arrow { color: var(--muted); padding-inline: 7px; }
+    .identity { display: flex; align-items: center; gap: 14px; }
+    .identity-mark { display: grid; place-items: center; width: 46px; height: 46px; flex: none; border: 1px solid #3d7163; border-radius: 10px; background: #19372f; }
+    .identity-mark i { display: block; width: 21px; height: 21px; border: 1px solid var(--mint); border-radius: 50%; position: relative; }
+    .identity-mark i::before, .identity-mark i::after { content: ''; position: absolute; inset: 50% auto auto 50%; transform: translate(-50%, -50%); background: var(--mint); }
+    .identity-mark i::before { width: 1px; height: 29px; }
+    .identity-mark i::after { height: 1px; width: 29px; }
+    .identity h1 { font: 700 clamp(24px, 2.8vw, 33px)/1 var(--heading); letter-spacing: -.035em; }
+    .identity p { margin-top: 5px; color: var(--muted); font-size: 15px; }
+    .utility, .text-button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px; white-space: nowrap;
+      border-radius: 7px; padding: 8px 11px; min-height: 42px; background: transparent; font-weight: 600;
+    }
+    .utility { border: 1px solid var(--border); background: var(--raised); }
+    .utility:hover { background: #203642; border-color: #486070; }
+    .text-button { border: 1px solid transparent; color: var(--muted); }
+    .text-button:not(:disabled):hover { background: var(--raised); color: var(--text); }
+    .text-button:disabled { color: #6e8594; }
+    .info-icon { color: var(--mint); font: 700 11px/16px var(--mono); width: 17px; height: 17px; border: 1px solid #50937d; border-radius: 50%; text-align: center; }
+    .workspace {
+      display: grid; grid-template-columns: minmax(285px, 325px) minmax(0, 1fr); grid-template-areas: 'crew map';
+      gap: 16px; align-items: start; margin-top: 16px;
+    }
+    .workspace[data-extra='true'] {
+      grid-template-columns: clamp(258px, 21vw, 316px) minmax(0, 1fr) clamp(249px, 20vw, 300px);
+      grid-template-areas: 'crew map extra';
+    }
+    .panel { min-width: 0; background: var(--panel); border: 1px solid var(--border); border-radius: 12px; }
+    .crew-panel { padding: 19px; }
+    .crew-main { grid-area: crew; }
+    .crew-extra { grid-area: extra; padding: 12px; }
+    .crew-panel h2 { font: 650 27px/1.1 var(--heading); letter-spacing: -.02em; }
+    .crew-option { padding: 0; border: 0; margin: 16px 0 15px; }
+    .crew-option legend { padding: 0; margin: 0 0 7px; color: var(--muted); font-size: 15px; }
+    .crew-option div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .crew-option label { min-width: 0; position: relative; }
+    .crew-option input { position: absolute; opacity: 0; margin: 0; }
+    .crew-option span {
+      display: grid; place-items: center; min-height: 42px; padding: 4px; font-weight: 650; font-size: 15px;
+      white-space: nowrap; cursor: pointer; background: #0f1922; border: 1px solid var(--border); border-radius: 6px; color: var(--muted);
+    }
+    .crew-option input:checked + span { background: var(--mint-dark); border-color: #529b83; color: #bdf9e5; }
+    .crew-option label:hover span { border-color: #6b9c91; }
+    .order-header { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 10px; }
+    .order-header h3 { font-size: 18px; font-weight: 650; }
+    .crew-order-trigger { padding: 0; border: 0; background: transparent; color: var(--mint); font: inherit; text-decoration: underline; text-underline-offset: 3px; }
+    .crew-order-trigger:disabled { color: var(--muted); text-decoration: none; }
+    .first-rule { padding: 3px 6px; border-radius: 4px; color: #a6e6d3; background: #1c342f; font: 13px/1.3 var(--mono); white-space: nowrap; }
+    .plan-status { color: var(--muted); margin: -2px 0 10px; font-size: 15px; }
+    .plan-status[data-warning='true'] { color: var(--amber); }
+    .players { display: grid; gap: 8px; }
+    .player { background: #101a23; border: 1px solid var(--border); border-radius: 8px; --fill: #85dbc1; }
+    .player-header { position: relative; display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: 2px 10px; min-height: 49px; padding: 7px 10px; }
+    .player[data-player='0'] { border-color: #437566; }
+    .player-name { font-size: 16px; font-weight: 650; }
+    .player-stops { grid-column: 1 / -1; color: var(--muted); font-size: 14px; line-height: 1.2; }
+    .player-stops li { white-space: nowrap; }
+    .player-stops .stop-arrow { padding-inline: 5px; }
+    .player-stops li:first-child .stop-name { color: var(--mint); }
+    .bag-meter { position: absolute; inset: auto 0 0; height: 2px; overflow: hidden; background: #2a3946; }
+    .bag-meter span { display: block; height: 100%; border-radius: inherit; background: var(--fill); }
+    .player-percent { min-width: 39px; text-align: right; color: var(--muted); font: 15px/1 var(--mono); }
+    .player[data-full='true'] .player-percent { color: var(--mint); }
+    .player-content { border-top: 1px solid #263843; padding: 7px 8px 8px; max-height: clamp(126px, calc((100dvh - 420px) / 2), 280px); overflow: auto; scrollbar-width: thin; }
+    .player-content > p { color: var(--muted); font-size: 14px; padding: 5px 1px; }
+    .bag-value { display: block; padding: 1px 1px 5px; color: var(--mint); font: 14px/1.4 var(--mono); }
+    .pickup-list { margin: 0; padding: 0; list-style: none; }
+    .pickup-list li + li { border-top: 1px solid #23343f; }
+    .pickup-link { display: grid; grid-template-columns: 21px minmax(0, 1fr) auto; align-items: start; gap: 5px; background: transparent; border: 0; width: 100%; text-align: left; padding: 6px 1px; border-radius: 3px; }
+    .pickup-link:hover { background: #1b2b35; }
+    .pickup-link .loot-dot { margin-right: 4px; vertical-align: 2px; }
+    .pickup-number { color: var(--mint); font: 13px/1.5 var(--mono); }
+    .pickup-link b { display: block; font-size: 16px; }
+    .pickup-link small { display: block; color: var(--muted); font-size: 14px; }
+    .pickup-link .pickup-amount { max-width: 9ch; color: var(--text); font: 13px/1.4 var(--mono); text-align: right; }
+    .pickup-amount small { white-space: nowrap; }
+    #crew-order { width: min(465px, calc(100vw - 24px)); }
+    #crew-order .pickup-list { max-height: min(65dvh, 540px); padding-right: 6px; overflow-y: auto; }
+    #crew-order .pickup-link:hover { background: transparent; }
+    .map-panel { grid-area: map; position: sticky; top: 12px; overflow: clip; }
+    .map-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 10px; }
+    .map-tabs { display: flex; flex-wrap: wrap; gap: 3px; padding: 3px; border: 1px solid var(--border); border-radius: 8px; background: #0e1821; }
+    .map-tab { display: flex; align-items: center; gap: 8px; border: 1px solid transparent; border-radius: 5px; background: transparent; padding: 6px 11px; font-weight: 650; color: var(--muted); min-height: 40px; }
+    .map-tab[aria-selected='true'] { color: #c3f6e5; background: #22423b; border-color: #42746a; }
+    .map-tab[aria-selected='false']:hover { background: #1c2d39; color: var(--text); }
+    .tab-icon { width: 13px; height: 12px; position: relative; display: block; }
+    .tab-icon.air::before, .tab-icon.air::after { content: ''; position: absolute; inset: 1px 4px; border: 1px solid currentColor; transform: rotate(36deg); }
+    .tab-icon.air::after { inset: 4px 1px; border: 0; border-top: 1px solid currentColor; }
+    .tab-icon.mansion { border: 1px solid currentColor; inset: 1px auto auto; width: 12px; height: 9px; }
+    .tab-icon.mansion::before { content: ''; position: absolute; left: 1px; top: -4px; width: 7px; height: 7px; border-top: 1px solid currentColor; border-left: 1px solid currentColor; transform: rotate(45deg); }
+    .tab-icon.mansion::after { content: ''; position: absolute; bottom: -1px; left: 3px; width: 2px; height: 4px; border: 1px solid currentColor; }
+    .map-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 3px; }
+    .map-body { position: relative; height: clamp(520px, calc(100dvh - 228px), 675px); isolation: isolate; background: #112532; border-block: 1px solid var(--border); }
+    .map-canvas { display: block; width: 100%; height: 100%; }
+    .map-points { position: absolute; inset: 0; pointer-events: none; }
+    .map-pin { display: none; }
+    .location {
+      position: absolute; left: clamp(94px, var(--x), calc(100% - 94px)); top: clamp(82px, var(--y), calc(100% - 82px));
+      transform: translate(-50%, -50%); width: clamp(187px, 23%, 226px);
+      background: #111d27f5; border: 1px solid #4a6370; border-radius: 8px; pointer-events: auto;
+      box-shadow: 0 5px 22px #07121ab5; scroll-margin-top: 10px;
+    }
+    .location[data-filled='true'] { border-color: #609486; }
+    .location:focus, .location:focus-within { outline: 2px solid #78dfc2; outline-offset: 2px; z-index: 1; }
+    .location-title { display: flex; align-items: baseline; gap: 6px; padding: 8px 8px 6px; border-bottom: 1px solid #304552; }
+    .location-index { color: var(--mint); font: 12px/1.2 var(--mono); }
+    .location-title h3 { flex: 1; font-size: 17px; line-height: 1.25; font-weight: 700; }
+    .location-slots { color: var(--muted); font: 13px/1 var(--mono); white-space: nowrap; }
+    .location-counters { padding: 4px 7px 6px; }
+    .loot-row { display: grid; grid-template-columns: minmax(0,1fr) 32px 20px 32px; align-items: center; gap: 2px; min-height: 37px; }
+    .loot-row + .loot-row { border-top: 1px solid #273944; }
+    .loot-label { display: flex; align-items: center; gap: 5px; color: #f1f7f8; font-size: 17px; }
+    .loot-dot { width: 7px; height: 7px; flex: none; border-radius: 50%; background: var(--loot); display: inline-block; }
+    .loot-row output { text-align: center; font: 17px/1 var(--mono); color: var(--text); }
+    .step { width: 32px; height: 32px; padding: 0; display: grid; place-items: center; background: #203440; border: 1px solid #3a5262; border-radius: 4px; font: 20px/1 var(--mono); }
+    .step[data-delta='1'] { color: #bef6e5; background: #24473f; border-color: #416e64; }
+    .step:hover:not(:disabled) { background: #386c5d; color: white; border-color: #6aa994; }
+    .step[aria-disabled='true'] { color: #718794; background: #172631; border-color: #2c3c48; cursor: default; }
+    .step[aria-disabled='true']:hover { color: #718794; background: #172631; border-color: #2c3c48; }
+    .map-footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px 14px; padding: 11px 13px 12px; color: var(--muted); }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 13px; font-size: 14px; }
+    .legend span { display: flex; gap: 5px; align-items: center; }
+    .map-scoped { color: var(--muted); font: 13px/1.5 var(--mono); }
+    .site-footer { display: flex; flex-wrap: wrap; gap: 5px 12px; justify-content: space-between; margin-block: 8px 14px; color: var(--muted); font-size: 13px; }
+    dialog { max-width: min(430px, calc(100vw - 24px)); padding: 18px; color: var(--text); border-radius: 11px; border: 1px solid #4b6977; background: var(--panel); }
+    dialog::backdrop { background: #080f16bf; }
+    .dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 10px; }
+    .dialog-heading h2 { font: 650 22px/1.1 var(--heading); }
+    dialog p { color: var(--muted); font-size: 15px; margin-block: 10px; }
+    .value-table { border-collapse: collapse; width: 100%; font-size: 15px; }
+    .value-table :is(th, td) { border-bottom: 1px solid var(--border); padding: 6px; text-align: right; }
+    .value-table :is(th, td):first-child { text-align: left; }
+    .value-table thead { color: var(--muted); }
+    .value-table .loot-dot { margin-right: 7px; }
+    .sr-only { position: absolute; height: 1px; width: 1px; padding: 0; margin: -1px; clip: rect(0,0,0,0); overflow: hidden; white-space: nowrap; }
+    .map-panel[data-compact='true'] .map-body { height: auto; }
+    .map-panel[data-compact='true'] .map-canvas { height: clamp(230px, 39vh, 315px); border-bottom: 1px solid var(--border); }
+    .map-panel[data-compact='true'] .map-points {
+      position: relative; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(183px, 100%), 1fr));
+      gap: 8px; padding: 10px; background: #14232d;
+    }
+    .map-panel[data-compact='true'] .location { position: static; transform: none; width: 100%; box-shadow: none; align-self: start; }
+    .map-panel[data-compact='true'] .location-title { padding: 9px 8px 7px; }
+    .map-panel[data-compact='true'] .loot-row { grid-template-columns: minmax(0, 1fr) 32px 18px 32px; min-height: 39px; }
+    .map-panel[data-compact='true'] .pin-layer { position: absolute; inset: 0 0 auto; height: clamp(230px, 39vh, 315px); pointer-events: none; }
+    .map-panel[data-compact='true'] .map-pin {
+      display: grid; place-items: center; position: absolute; transform: translate(-50%, -50%); pointer-events: auto;
+      min-width: 28px; min-height: 28px; border: 1px solid #77c2ae; background: #142f2c;
+      color: #bdf9e5; border-radius: 50%; font: 14px/1 var(--mono); box-shadow: 0 0 0 3px #14292dbb;
+    }
+    .map-panel[data-compact='true'] #airfield-panel .map-pin:first-child { margin-top: -11px; margin-left: -8px; }
+    .map-panel[data-compact='true'] #airfield-panel .map-pin:nth-child(2) { margin-top: -11px; margin-left: 9px; }
+    @media (min-width: 971px) {
+      .map-panel[data-compact='true'] .map-points { max-height: clamp(160px, calc(100dvh - 415px), 277px); overflow-y: auto; }
+    }
+    @media (max-width: 1160px) {
+      .topbar-inner, .workspace, .site-footer { width: calc(100% - 44px); }
+      .workspace { gap: 14px; grid-template-columns: minmax(269px, 285px) minmax(0, 1fr); }
+      .crew-panel { padding: 13px; }
+    }
+    @media (max-width: 970px) {
+      .topbar-inner, .workspace, .site-footer { width: calc(100% - 28px); }
+      .topbar-inner { min-height: 74px; }
+      .workspace { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'map' 'crew'; margin-top: 14px; }
+      .workspace[data-extra='true'] { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-areas: 'map map' 'crew extra'; }
+      .map-panel { position: static; }
+      .player-content { max-height: none; }
+    }
+    @media (min-width: 760px) and (max-width: 970px) and (max-height: 640px) {
+      .workspace[data-extra='true'] { grid-template-columns: 209px minmax(0, 1fr) 206px; grid-template-areas: 'crew map extra'; }
+      .workspace[data-extra='true'] .crew-panel { padding: 8px; }
+      .workspace[data-extra='true'] .crew-main h2 { font-size: 21px; }
+      .workspace[data-extra='true'] .crew-option { margin-block: 8px; }
+      .workspace[data-extra='true'] .crew-option legend { font-size: 13px; margin-bottom: 4px; }
+      .workspace[data-extra='true'] .crew-option span { min-height: 34px; font-size: 13px; }
+      .workspace[data-extra='true'] .first-rule { font-size: 11px; }
+      .workspace[data-extra='true'] .order-header h3 { font-size: 16px; }
+      .workspace[data-extra='true'] .plan-status { font-size: 14px; }
+      .workspace[data-extra='true'] .player-header { min-height: 43px; padding: 5px 7px; }
+      .workspace[data-extra='true'] .player-content { max-height: clamp(60px, calc((100dvh - 391px) / 2), 151px); }
+      .workspace[data-extra='true'] .player-stops { font-size: 13px; }
+      .workspace[data-extra='true'] .bag-value { display: none; }
+      .workspace[data-extra='true'] .pickup-link { padding-block: 4px; }
+      .workspace[data-extra='true'] .pickup-link b { font-size: 15px; }
+      .workspace[data-extra='true'] .map-points { max-height: clamp(94px, calc(100dvh - 371px), 175px); overflow-y: auto; }
+      .workspace[data-extra='true'] .map-canvas, .workspace[data-extra='true'] .pin-layer { height: clamp(143px, 28vh, 177px); }
+      .workspace[data-extra='true'] .map-tab, .workspace[data-extra='true'] .text-button { font-size: 14px; }
+      .workspace[data-extra='true'] .map-tab { padding-inline: 7px; }
+    }
+    @media (max-width: 560px) {
+      .workspace[data-extra='true'] { grid-template-columns: minmax(0, 1fr); grid-template-areas: 'map' 'crew' 'extra'; }
+      .topbar-inner:has(.loot-stops:not([hidden])) { flex-wrap: wrap; gap: 8px 12px; padding-block: 10px; }
+      .loot-stops { order: 1; flex-basis: 100%; }
+    }
+    @media (max-width: 430px) {
+      .topbar-inner, .workspace, .site-footer { width: calc(100% - 20px); }
+      .identity { gap: 8px; }
+      .identity-mark { width: 34px; height: 34px; }
+      .identity-mark i { scale: .78; }
+      .utility { padding-inline: 7px; font-size: 14px; }
+      .identity p { font-size: 14px; }
+      .map-header { padding: 8px; }
+      .map-actions .text-button { font-size: 14px; padding-inline: 7px; }
+      .loot-label { gap: 4px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="identity">
+        <span class="identity-mark" aria-hidden="true"><i></i></span>
+        <div><h1>Cayo Perico</h1><p>GTA Online heist loot planner</p></div>
+      </div>
+      <section class="loot-stops" id="loot-stops" aria-labelledby="loot-stops-label" hidden>
+        <span class="loot-stops-label" id="loot-stops-label">Loot stops</span>
+        <ol class="stop-sequence" id="stop-list" role="list"></ol>
+      </section>
+      <button class="utility" type="button" id="show-values"><span class="info-icon" aria-hidden="true">i</span>Loot values</button>
+    </div>
+  </header>
+
+  <main class="workspace" id="workspace">
+    <aside class="crew-main crew-panel panel" aria-labelledby="crew-heading">
+      <h2 id="crew-heading">Crew plan</h2>
+      <fieldset class="crew-option">
+        <legend>Crew size</legend>
+        <div>
+          <label><input name="crew" type="radio" value="2" checked><span>2 players</span></label>
+          <label><input name="crew" type="radio" value="3"><span>3 players</span></label>
+          <label><input name="crew" type="radio" value="4"><span>4 players</span></label>
+        </div>
+      </fieldset>
+      <div class="order-header"><h3><button type="button" class="crew-order-trigger" id="show-crew-order" aria-haspopup="dialog" disabled>Crew order</button></h3><span class="first-rule">Player 1 first</span></div>
+      <p class="plan-status" id="plan-status">Add scoped loot on either map.</p>
+      <div class="players" id="players"></div>
+      <p class="sr-only" id="plan-announcement" role="status"></p>
+    </aside>
+
+    <section class="map-panel panel" aria-label="Loot maps">
+      <div class="map-header">
+        <div class="map-tabs" role="tablist" aria-label="Loot maps">
+          <button class="map-tab" type="button" role="tab" id="airfield-tab" aria-controls="airfield-panel" aria-selected="true"><span class="tab-icon air" aria-hidden="true"></span>Airfield</button>
+          <button class="map-tab" type="button" role="tab" id="mansion-tab" aria-controls="mansion-panel" aria-selected="false" tabindex="-1"><span class="tab-icon mansion" aria-hidden="true"></span>Mansion</button>
+        </div>
+        <div class="map-actions">
+          <button class="text-button" type="button" id="example">Load example</button>
+          <button class="text-button" type="button" id="clear" disabled>Clear loot</button>
+        </div>
+      </div>
+      <div id="airfield-panel" role="tabpanel" aria-labelledby="airfield-tab">
+        <div class="map-body"><canvas class="map-canvas" aria-hidden="true"></canvas><div class="pin-layer"></div><div class="map-points"></div></div>
+      </div>
+      <div id="mansion-panel" role="tabpanel" aria-labelledby="mansion-tab" hidden>
+        <div class="map-body"><canvas class="map-canvas" aria-hidden="true"></canvas><div class="pin-layer"></div><div class="map-points"></div></div>
+      </div>
+      <div class="map-footer">
+        <div class="legend" id="loot-legend" aria-label="Loot types"></div>
+        <div class="map-scoped" id="map-scoped">0 / 6 Airfield slots scoped</div>
+      </div>
+    </section>
+    <aside class="crew-extra crew-panel panel" id="crew-extra" aria-label="Players 3 and 4" hidden><div class="players" id="extra-players"></div></aside>
+  </main>
+  <footer class="site-footer"><span>Secondary loot only · Max stack values · Schematic maps</span><a href="https://www.gtaboom.com/cayo-perico-heist-secondary-targets-guide-c558" target="_blank" rel="noopener">Loot location reference ↗</a></footer>
+
+  <dialog id="crew-order" aria-labelledby="crew-order-heading">
+    <div class="dialog-heading"><h2 id="crew-order-heading">Crew pickup order</h2><form method="dialog"><button class="utility" type="submit" autofocus>Close</button></form></div>
+    <ol class="pickup-list" id="crew-order-list" role="list"></ol>
+  </dialog>
+
+  <dialog id="loot-values">
+    <div class="dialog-heading"><h2>Loot values</h2><form method="dialog"><button class="utility" type="submit" autofocus>Close</button></form></div>
+    <table class="value-table">
+      <thead><tr><th scope="col">Loot</th><th scope="col">Value per stack</th><th scope="col">Bag space</th></tr></thead>
+      <tbody id="table-rows"></tbody>
+    </table>
+    <p>Estimates use the maximum stack values from your reference. Stack portions are valued proportionally. Paintings always take half a bag.</p>
+    <p>Locked mansion storage uses two keycards. The primary target, office safe, fees, and bonuses are outside this estimate.</p>
+  </dialog>
+
+  <script id="loot-model">
+    const BAG_SIZE = 24;
+    const LOOT = {
+      cash:     { name: 'Cash',     size: 6,  value: 74925,  color: '#9aca8d' },
+      weed:     { name: 'Weed',     size: 9,  value: 121500, color: '#50d4a0' },
+      painting: { name: 'Painting', size: 12, value: 162000, color: '#bf9dfa' },
+      cocaine:  { name: 'Cocaine',  size: 12, value: 182250, color: '#8cc8f5' },
+      gold:     { name: 'Gold',     size: 16, value: 300000, color: '#f4c86e' }
+    };
+    const AIRFIELD_LOOT = ['cash', 'weed', 'cocaine'];
+    const STORAGE_LOOT = ['cash', 'gold', 'painting'];
+    const ZONES = { airfield: 'Airfield', mansion: 'Mansion' };
+    const LOCATIONS = [
+      { id: 'hangar-lower', zone: 'airfield', name: 'Hangar · Lower', loot: AIRFIELD_LOOT, tables: 2, paintings: 0, card: [23, 24], pin: [55, 46] },
+      { id: 'hangar-upper', zone: 'airfield', name: 'Hangar · Upper', loot: AIRFIELD_LOOT, tables: 2, paintings: 0, card: [77, 23], pin: [58, 44] },
+      { id: 'south-shed', zone: 'airfield', name: 'South Shed', loot: AIRFIELD_LOOT, tables: 2, paintings: 0, card: [79, 76], pin: [62, 62] },
+      { id: 'north-storage', zone: 'mansion', name: 'Room 1', marker: '1', mapOrder: 1, loot: STORAGE_LOOT, tables: 2, paintings: 1, card: [85, 34], pin: [1121, 628] },
+      { id: 'west-storage', zone: 'mansion', name: 'Room 2', marker: '2', mapOrder: 2, loot: STORAGE_LOOT, tables: 2, paintings: 1, card: [50, 15], pin: [654, 451] },
+      { id: 'office', zone: 'mansion', name: 'Office', marker: 'O', mapOrder: 5, loot: ['painting'], tables: 0, paintings: 2, card: [56, 89], pin: [505, 584] },
+      { id: 'south-storage', zone: 'mansion', name: 'Room 3', marker: '3', mapOrder: 3, loot: STORAGE_LOOT, tables: 2, paintings: 1, card: [20, 81], pin: [479, 875] },
+      { id: 'basement', zone: 'mansion', name: 'Underground', marker: 'U', mapOrder: 4, loot: STORAGE_LOOT, tables: 2, paintings: 2, card: [15, 46], pin: [356, 534] }
+    ];
+    const LOCATION_BY_ID = Object.fromEntries(LOCATIONS.map(location => [location.id, location]));
+    const PICKUP_ORDER = ['airfield', 'south-storage', 'north-storage', 'west-storage', 'basement'];
+    const LOOT_PRIORITY = ['gold', 'cocaine', 'painting', 'weed', 'cash'];
+    const GOLD_TOP_UP = BAG_SIZE - LOOT.gold.size;
+
+    function cleanCounts(raw) {
+      const counts = {};
+      for (const location of LOCATIONS) {
+        let freeTables = location.tables;
+        const room = {};
+        for (const type of location.loot) {
+          const input = raw?.[location.id]?.[type];
+          const amount = Number.isInteger(input) ? Math.max(0, input) : 0;
+          if (type === 'painting') {
+            room[type] = Math.min(amount, location.paintings);
+          } else {
+            room[type] = Math.min(amount, freeTables);
+            freeTables -= room[type];
+          }
+        }
+        counts[location.id] = room;
+      }
+      return counts;
+    }
+
+    function getLootPlan(counts, crewSize) {
+      const piles = Object.fromEntries(LOOT_PRIORITY.map(type => [type, []]));
+      for (const location of LOCATIONS) {
+        const stop = PICKUP_ORDER.indexOf(location.zone === 'airfield' ? 'airfield' : location.id);
+        if (stop < 0) continue;
+        for (const type of location.loot) {
+          const available = counts[location.id][type];
+          for (let stack = 1; stack <= available; stack++) {
+            piles[type].push({ location, stop, type, stack, available });
+          }
+        }
+      }
+      for (const group of Object.values(piles)) group.sort((a, b) => a.stop - b.stop);
+      const stock = Object.fromEntries(LOOT_PRIORITY.map(type => [type, piles[type].length * LOOT[type].size]));
+      const mansionStock = Object.fromEntries(LOOT_PRIORITY.map(type =>
+        [type, piles[type].filter(pile => pile.stop > 0).length * LOOT[type].size]));
+      const mansionTotal = Object.values(mansionStock).reduce((sum, size) => sum + size, 0);
+      const profiles = bagProfiles(stock);
+      const mansionFit = profile => LOOT_PRIORITY.reduce((sum, type) => sum + Math.min(mansionStock[type], profile.loot[type]), 0);
+      const searchProfiles = profiles.slice().sort((a, b) => mansionFit(b) - mansionFit(a) || b.value - a.value);
+      const chosen = [];
+      const remainingValues = [null, new Map(), new Map()];
+      let best = null;
+
+      // Cache the best value that can fit into the final one or two bags before
+      // considering room order. This also bounds permutations of the same loot.
+      function remainingValue(remaining, open) {
+        if (open === 0) return 0;
+        const cache = remainingValues[open];
+        const key = LOOT_PRIORITY.map(type => remaining[type]).join(',');
+        if (cache.has(key)) return cache.get(key);
+        let value = 0;
+        const ceiling = bestPossibleValue(remaining, open * BAG_SIZE);
+        for (const { loot, value: bagValue } of profiles) {
+          if (!fitsStock(loot, remaining)) continue;
+          if (open === 1) {
+            value = bagValue;
+            break;
+          }
+          for (const type of LOOT_PRIORITY) remaining[type] -= loot[type];
+          if (bagValue + bestPossibleValue(remaining, BAG_SIZE) > value) {
+            value = Math.max(value, bagValue + remainingValue(remaining, 1));
+          }
+          for (const type of LOOT_PRIORITY) remaining[type] += loot[type];
+          if (value === ceiling) break;
+        }
+        cache.set(key, value);
+        return value;
+      }
+
+      function search(remaining, value, size, splits, pickups) {
+        const open = crewSize - chosen.length;
+        let mansion = 0;
+        for (const type of LOOT_PRIORITY) mansion += Math.min(mansionStock[type], stock[type] - remaining[type]);
+        const mansionBound = Math.min(mansionTotal, mansion + open * BAG_SIZE);
+        if (best) {
+          if (mansionBound < best.score[0]) return;
+          if (mansionBound === best.score[0]) {
+            const bound = value + (open <= 2 ? remainingValue(remaining, open) : bestPossibleValue(remaining, open * BAG_SIZE));
+            const optimistic = [mansionBound, Number(!chosen.length || chosen[0].size === BAG_SIZE), bound, size + open * BAG_SIZE, chosen[0]?.size ?? BAG_SIZE,
+              0, -splits];
+            const cutoff = best.score.slice(0, optimistic.length);
+            if (higherScore(cutoff, optimistic)) return;
+          }
+        }
+        if (open === 0) {
+          const priority = [...chosen.map(bag => bag.loot.gold), ...chosen.map(bag => bag.loot.cocaine),
+            ...chosen.slice().reverse().map(bag => bag.loot.cash + bag.loot.weed + bag.loot.painting)];
+          const baseScore = [mansion, Number(chosen[0].size === BAG_SIZE), value, size, chosen[0].size];
+          if (best && !higherScore([...baseScore, 0, -splits, ...priority, -pickups], best.score)) return;
+          for (const preferLaterStops of [false, true]) {
+            const bags = scheduleBags(chosen, piles, mansionStock, preferLaterStops);
+            if (!bags) continue;
+            const steps = bags.flatMap(bag => bag.steps);
+            const cuts = steps.filter(step => step.type !== 'gold' && step.amount < LOOT[step.type].size &&
+              !(step.type === 'weed' && step.amount === GOLD_TOP_UP && chosen[step.player].loot.gold === LOOT.gold.size));
+            const smallCuts = cuts.filter(step => step.amount < LOOT.cash.size / 2).length;
+            const score = [...baseScore, -smallCuts, -cuts.length, ...priority, -steps.length];
+            if (!best || higherScore(score, best.score)) best = { value, bags, score };
+          }
+          return;
+        }
+        for (const profile of searchProfiles) {
+          if (chosen.length && chosen[0].size < BAG_SIZE && profile.size === BAG_SIZE) continue;
+          if (!fitsStock(profile.loot, remaining)) continue;
+          for (const type of LOOT_PRIORITY) remaining[type] -= profile.loot[type];
+          chosen.push(profile);
+          search(remaining, value + profile.value, size + profile.size, splits + profile.minSplits, pickups + profile.minPickups);
+          chosen.pop();
+          for (const type of LOOT_PRIORITY) remaining[type] += profile.loot[type];
+        }
+      }
+
+      search({ ...stock }, 0, 0, 0, 0);
+      return { value: best.value, bags: best.bags };
+    }
+
+    function bagProfiles(stock) {
+      const profiles = [];
+      for (let gold = 0; gold <= Math.min(BAG_SIZE, stock.gold); gold += GOLD_TOP_UP) {
+        for (let cocaine = 0; cocaine <= Math.min(BAG_SIZE - gold, stock.cocaine); cocaine += LOOT.cocaine.size) {
+          for (let painting = 0; painting <= Math.min(BAG_SIZE - gold - cocaine, stock.painting); painting += LOOT.painting.size) {
+            const room = BAG_SIZE - gold - cocaine - painting;
+            for (let weed = 0; weed <= Math.min(room, stock.weed); weed++) {
+              for (let cash = 0; cash <= Math.min(room - weed, stock.cash); cash++) {
+                const full = weed + cash === room;
+                const weedFits = weed % LOOT.weed.size === 0 || (gold === LOOT.gold.size && weed === GOLD_TOP_UP);
+                if (!full && (!weedFits || cash % LOOT.cash.size !== 0)) continue;
+                const loot = { gold, cocaine, painting, weed, cash };
+                const value = LOOT_PRIORITY.reduce((sum, type) => sum + loot[type] * valuePerUnit(type), 0);
+                const minSplits = Number(!weedFits) + Number(cash % LOOT.cash.size !== 0);
+                const minPickups = LOOT_PRIORITY.reduce((sum, type) => sum + Math.ceil(loot[type] / LOOT[type].size), 0);
+                profiles.push({ loot, value, size: gold + cocaine + painting + weed + cash, minSplits, minPickups });
+              }
+            }
+          }
+        }
+      }
+      return profiles.sort((a, b) => b.value - a.value);
+    }
+
+    function valuePerUnit(type) {
+      return LOOT[type].value / LOOT[type].size;
+    }
+
+    function fitsStock(loot, stock) {
+      return loot.gold <= stock.gold && loot.cocaine <= stock.cocaine && loot.painting <= stock.painting &&
+        loot.weed <= stock.weed && loot.cash <= stock.cash;
+    }
+
+    function higherScore(a, b) {
+      const difference = a.findIndex((amount, index) => amount !== b[index]);
+      return difference >= 0 && a[difference] > b[difference];
+    }
+
+    function bestPossibleValue(stock, capacity) {
+      let value = 0;
+      for (const type of LOOT_PRIORITY) {
+        const amount = Math.min(stock[type], capacity);
+        value += amount * valuePerUnit(type);
+        capacity -= amount;
+      }
+      return value;
+    }
+
+    function scheduleBags(profiles, piles, mansionStock, preferLaterStops) {
+      const steps = [];
+      for (const type of LOOT_PRIORITY) {
+        const size = LOOT[type].size;
+        const stock = piles[type].map(pile => ({ ...pile, left: size }));
+        const required = profiles.reduce((sum, profile) => sum + profile.loot[type], 0);
+        // Allocate identical loot from the Mansion before opening another stop.
+        const mansionNeeded = Math.min(required, mansionStock[type]);
+        const areaBudget = { mansion: mansionNeeded, airfield: required - mansionNeeded };
+        for (const [player, profile] of profiles.entries()) {
+          let needed = profile.loot[type];
+          if (!needed) continue;
+          const available = stock.filter(pile => pile.left > 0 && areaBudget[pile.location.zone] > 0 &&
+            (pile.left === size || profile.size === BAG_SIZE));
+          available.sort((a, b) => Number(a.left === size) - Number(b.left === size) ||
+            Number(a.stop === 0) - Number(b.stop === 0) || (player > 0 && preferLaterStops ? b.stop - a.stop : a.stop - b.stop));
+          for (const pile of available) {
+            const area = pile.location.zone;
+            const amount = Math.min(needed, pile.left, areaBudget[area]);
+            if (!amount) continue;
+            const fromRemainder = pile.left < size;
+            const left = pile.left - amount;
+            steps.push({ ...pile, amount, player, fromRemainder, left });
+            pile.left = left;
+            areaBudget[area] -= amount;
+            needed -= amount;
+            if (!needed) break;
+          }
+          if (needed) return null;
+        }
+      }
+
+      // Within a room, take whole piles and any handed-off remainder before a top-up.
+      const compareSteps = (a, b) => a.stop - b.stop || a.player - b.player || Number(a.left > 0) - Number(b.left > 0) ||
+        LOOT_PRIORITY.indexOf(a.type) - LOOT_PRIORITY.indexOf(b.type);
+      steps.sort(compareSteps);
+      if (steps[0]?.stop === 0) {
+        const startsAtShed = steps[0].location.id === 'south-shed';
+        const otherAirfieldStop = step => step.stop === 0 && (step.location.id === 'south-shed') !== startsAtShed;
+        const grouped = [...steps].sort((a, b) => a.stop - b.stop || Number(otherAirfieldStop(a)) - Number(otherAirfieldStop(b)) || compareSteps(a, b));
+        const groupedBags = finishBags(profiles, grouped);
+        if (groupedBags) return groupedBags;
+      }
+      return finishBags(profiles, steps);
+    }
+
+    function finishBags(profiles, steps) {
+      const bags = profiles.map(profile => ({ size: 0, value: profile.value, steps: [] }));
+      const fixedLootRemaining = profiles.map(profile => profile.loot.gold + profile.loot.painting + profile.loot.cocaine);
+      for (const [index, step] of steps.entries()) {
+        const bag = bags[step.player];
+        bag.size += step.amount;
+        const fillsBag = bag.size === BAG_SIZE;
+        const fixedLoot = step.type === 'gold' || step.type === 'painting' || step.type === 'cocaine';
+        if (fixedLoot) fixedLootRemaining[step.player] -= step.amount;
+        const cleanGoldPickup = step.type === 'gold' && step.amount === GOLD_TOP_UP && profiles[step.player].size === BAG_SIZE;
+        const savingRoom = !fixedLoot && profiles[step.player].size === BAG_SIZE && fixedLootRemaining[step.player] > 0;
+        if (step.left > 0 && !fillsBag && !cleanGoldPickup && !savingRoom) return null;
+        if (step.player > 0 && fillsBag && bags[0].size < BAG_SIZE) return null;
+        bag.steps.push({ ...step, fillsBag, stopsEarly: step.left > 0 && !fillsBag, bagAfter: bag.size, order: index + 1 });
+      }
+      return bags;
+    }
+
+  </script>
+  <script id="map-renderer">
+    const MAP_WIDTH = 1000;
+    const MAP_HEIGHT = 600;
+    const AIRFIELD_COAST = 'M -30 428 Q 45 424 86 399 L 143 353 184 310 Q 204 283 216 235 L 234 193 272 156 326 126 379 122 418 138 451 169 476 197 516 204 558 227 610 224 661 198 690 182 720 125 762 108 803 119 833 145 845 185 896 210 936 204 1030 257 L 1030 610 783 618 728 575 654 556 628 565 585 563 563 537 555 498 535 460 496 458 469 477 444 474 421 450 386 470 348 479 315 505 263 524 218 546 183 549 130 585 70 609 -30 628 Z';
+    // The mansion geometry and anchor points use the supplied reference's coordinates.
+    const MANSION_WIDTH = 1264;
+    const MANSION_HEIGHT = 1164;
+
+    function mansionView(width, height, compact) {
+      const scale = Math.min(width * (compact ? .90 : .72) / MANSION_WIDTH, height * .95 / MANSION_HEIGHT);
+      const sx = scale * MAP_WIDTH / width;
+      const sy = scale * MAP_HEIGHT / height;
+      return { sx, sy, x: (MAP_WIDTH - MANSION_WIDTH * sx) / 2, y: (MAP_HEIGHT - MANSION_HEIGHT * sy) / 2 };
+    }
+
+    function mansionPoint(view, [x, y]) {
+      return [view.x + x * view.sx, view.y + y * view.sy];
+    }
+
+    function mansionCoast(view) {
+      const edge = [[1530, 481], [1390, 560], [1264, 630], [1205, 654], [1162, 710], [1104, 762],
+        [1060, 814], [1000, 889], [947, 948], [895, 956], [833, 992], [776, 1010], [699, 1051],
+        [626, 1080], [583, 1121], [553, 1191], [481, 1267], [379, 1321], [283, 1410]];
+      const points = edge.map(point => mansionPoint(view, point).join(' ')).join(' ');
+      return `M -500 -500 H 1500 V 280 L ${points} L 225 760 H -500 Z`;
+    }
+
+    function paintPath(ctx, drawing, fill, stroke, width = 1) {
+      const path = new Path2D(drawing);
+      if (fill) { ctx.fillStyle = fill; ctx.fill(path); }
+      if (stroke) { ctx.lineWidth = width; ctx.strokeStyle = stroke; ctx.stroke(path); }
+      return path;
+    }
+
+    function mapRandom(seed) {
+      return () => {
+        seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+        return seed / 4294967296;
+      };
+    }
+
+    function tree(ctx, x, y, radius, tone) {
+      ctx.fillStyle = '#142b29a0';
+      ctx.beginPath(); ctx.ellipse(x + radius * .3, y + radius * .28, radius * 1.09, radius * .87, -.45, 0, Math.PI * 2); ctx.fill();
+      for (let leaf = 0; leaf < 4; leaf++) {
+        const angle = leaf * Math.PI / 2 + .2;
+        ctx.fillStyle = tone;
+        ctx.beginPath(); ctx.arc(x + Math.cos(angle) * radius * .4, y + Math.sin(angle) * radius * .32, radius * .63, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+
+    function terrain(ctx, zone, view) {
+      const airfield = zone === 'airfield';
+      const coast = airfield ? AIRFIELD_COAST : mansionCoast(view);
+      const sea = ctx.createLinearGradient(40, 570, 920, 40);
+      sea.addColorStop(0, '#112935'); sea.addColorStop(.56, '#183742'); sea.addColorStop(1, '#152b36');
+      ctx.fillStyle = sea; ctx.fillRect(0, 0, MAP_WIDTH, MAP_HEIGHT);
+      const land = ctx.createLinearGradient(120, 0, 760, 600);
+      land.addColorStop(0, '#31443d'); land.addColorStop(.56, '#3a5047'); land.addColorStop(1, '#273f39');
+      paintPath(ctx, coast, null, '#28515a46', 46);
+      paintPath(ctx, coast, null, '#47717a6e', 26);
+      paintPath(ctx, coast, null, '#89a09853', 12);
+      const shape = paintPath(ctx, coast, land, '#9eaa8b94', 2);
+
+      ctx.save();
+      ctx.clip(shape);
+      ctx.lineJoin = 'round';
+      for (let ring = 1; ring <= 6; ring++) {
+        const shift = ring * 9;
+        ctx.save(); ctx.translate(20 + shift / 2, shift);
+        paintPath(ctx, airfield
+          ? 'M 180 340 Q 225 310 250 240 T 337 146 Q 367 138 392 162 T 455 235 Q 500 264 573 266 T 694 223 L 799 157'
+          : 'M -20 152 Q 105 63 235 92 T 438 114 T 626 53 Q 723 3 824 48 T 1010 87',
+          null, '#b0b99b26', 1);
+        ctx.restore();
+      }
+      const random = mapRandom(airfield ? 625 : 42);
+      for (let i = 0; i < 780; i++) {
+        const x = random() * MAP_WIDTH, y = random() * MAP_HEIGHT;
+        const safe = !airfield || y < 398 - (x - 160) * .325 && (y < 192 || x < 465) || x > 760 || y > 470;
+        if (safe && random() > .32) tree(ctx, x, y, 2 + random() * 7, random() > .55 ? '#485d46a6' : '#304d3ea6');
+      }
+      ctx.restore();
+    }
+
+    function mapLabel(ctx, label, x, y, compact, extra = {}) {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(extra.angle || 0);
+      ctx.fillStyle = extra.color || '#d0e1d9';
+      ctx.font = `600 ${compact ? 26 : 17}px Consolas, monospace`;
+      ctx.textAlign = extra.align || 'center'; ctx.textBaseline = 'middle';
+      ctx.shadowColor = '#0d2129'; ctx.shadowBlur = 7;
+      ctx.fillText(label, 0, 0); ctx.restore();
+    }
+
+    function roof(ctx, x, y, w, h, rotation = 0, kind = 'airfield') {
+      ctx.save(); ctx.translate(x, y); ctx.rotate(rotation);
+      ctx.fillStyle = '#101e22a6'; ctx.fillRect(-w / 2 + 6, -h / 2 + 7, w, h);
+      const mansion = kind === 'mansion';
+      ctx.fillStyle = mansion ? '#806f60' : '#68777a';
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+      ctx.fillStyle = mansion ? '#65584e' : '#4f6366'; ctx.fillRect(-w / 2, 0, w, h / 2);
+      ctx.strokeStyle = mansion ? '#b0a38a' : '#a0adab'; ctx.lineWidth = 1.2; ctx.strokeRect(-w / 2, -h / 2, w, h);
+      ctx.strokeStyle = mansion ? '#c2ad952a' : '#c1d0c52e'; ctx.lineWidth = 1;
+      for (let row = -h / 2 + 4; row < h / 2; row += 5) {
+        ctx.beginPath(); ctx.moveTo(-w / 2 + 2, row); ctx.lineTo(w / 2 - 2, row); ctx.stroke();
+      }
+      ctx.strokeStyle = mansion ? '#c9ab8d96' : '#bad5cc7f';
+      ctx.beginPath(); ctx.moveTo(-w / 2, 0); ctx.lineTo(w / 2, 0); ctx.stroke();
+      ctx.restore();
+    }
+
+    function drawAirfield(ctx, compact) {
+      paintPath(ctx, 'M 565 301 Q 617 280 676 272 L 799 266 Q 867 267 919 302 L 1020 331 M 615 331 Q 590 378 611 407 T 637 478 L 637 539 M 610 407 L 577 429', null, '#202f30', 17);
+      paintPath(ctx, 'M 565 301 Q 617 280 676 272 L 799 266 Q 867 267 919 302 L 1020 331 M 615 331 Q 590 378 611 407 T 637 478 L 637 539 M 610 407 L 577 429', null, '#7c8371', 8);
+      paintPath(ctx, 'M 485 328 L 496 286 566 244 606 241 637 288 639 329 583 353 506 368 Z', '#676e64', '#939888', 2);
+      paintPath(ctx, 'M 60 482 L 580 286 600 337 81 534 Z', '#505e60', '#a3aaa0', 2);
+      paintPath(ctx, 'M 71 508 L 589 312', null, '#d2d4bd7f', 1.4);
+      ctx.save(); ctx.translate(333, 409); ctx.rotate(-.36);
+      ctx.setLineDash([14, 11]); ctx.lineWidth = 2; ctx.strokeStyle = '#d6d5b3';
+      ctx.beginPath(); ctx.moveTo(-224, 0); ctx.lineTo(205, 0); ctx.stroke(); ctx.setLineDash([]);
+      for (const threshold of [-256, 237]) {
+        for (let mark = -3; mark <= 3; mark++) {
+          ctx.fillStyle = '#d4d4bad0'; ctx.fillRect(threshold, -2 + mark * 5, 11, 2.5);
+        }
+      }
+      ctx.restore();
+      roof(ctx, 563, 270, 95, 55, -.36);
+      roof(ctx, 627, 347, 28, 18, -.37);
+      roof(ctx, 656, 340, 18, 21, -.37);
+      roof(ctx, 648, 371, 32, 17, -.37);
+      roof(ctx, 615, 376, 31, 21, -.38);
+      roof(ctx, 574, 427, 23, 15, -.33);
+      roof(ctx, 716, 245, 27, 15, -.04);
+      mapLabel(ctx, 'RUNWAY', 309, 394, compact, { angle: -.36 });
+      mapLabel(ctx, 'HANGAR', 540, 232, compact);
+      mapLabel(ctx, 'TERMINAL', 684, 330, compact);
+      if (!compact) mapLabel(ctx, 'POWER STATION', 526, 430, false, { align: 'right', color: '#afc2b8' });
+    }
+
+    function drawMansion(ctx, compact, view) {
+      ctx.save(); ctx.translate(view.x, view.y); ctx.scale(view.sx, view.sy);
+      ctx.lineJoin = 'round';
+      ctx.lineCap = 'round';
+      const roads = 'M -187 1110 Q 38 961 12 731 Q -7 646 -66 589 Q -39 476 69 294 L 180 156 Q 246 88 395 -61 M 180 156 Q 88 88 41 -39 M 959 63 Q 989 127 1022 154 L 1169 283 1356 397 M 959 63 L 885 -116';
+      paintPath(ctx, roads, null, '#233736', 53);
+      paintPath(ctx, roads, null, '#777c68', 35);
+      paintPath(ctx, 'M 1108 266 L 1247 295 1345 373 1239 488 1112 405 1025 362 Z', '#777c68', '#a4a68b', 2);
+
+      const walls = 'M 77 576 L 197 315 436 95 552 -26 657 -13 792 110 917 171 1074 301 1031 357 1259 529 1111 733 1064 773 936 923 900 894 724 1016 625 1080 613 1061 521 1127 412 1044 382 1082 76 926 74 727 Z';
+      const stone = ctx.createLinearGradient(360, 205, 890, 940);
+      stone.addColorStop(0, '#777363'); stone.addColorStop(1, '#635e50');
+      paintPath(ctx, walls, stone, '#253a34', 17);
+      paintPath(ctx, walls, null, '#b2ab8d', 4);
+
+      // The three storage yards sit around the central passage and pool terrace.
+      paintPath(ctx, 'M 423 334 L 505 350 594 249 743 154 822 269 997 390 908 519 872 441 745 588 714 558 627 600 536 559 468 477 416 408 Z', '#827e6a', '#a39c82', 3);
+      paintPath(ctx, 'M 339 601 L 444 651 546 627 666 714 744 849 588 971 457 931 391 995 249 858 Z', '#807b67', '#a39c82', 3);
+      paintPath(ctx, 'M 858 619 L 985 719 1010 748 941 832 880 871 775 785 822 735 780 692 Z', '#898472', '#b7ad92', 3);
+      paintPath(ctx, 'M 91 622 L 203 650 185 741 121 720 105 821 82 813 Z M 223 664 L 305 686 281 765 236 754 208 833 174 818 Z M 907 525 L 1014 461 1092 532 1028 631 Z M 707 221 L 750 190 804 277 768 299 Z', '#535e49', '#a39c8288', 3);
+
+      const dividers = 'M 75 577 L 198 621 211 586 M 230 619 L 334 655 350 633 M 334 655 L 302 767 246 857 403 955 424 965 394 1011 M 206 835 L 232 746 302 767 M 81 700 L 134 716 108 830 M 218 385 L 285 313 M 431 293 L 464 258 M 416 305 L 380 348 476 437 465 457 519 490 537 463 M 505 354 L 602 250 747 155 823 269 M 754 115 L 805 194 M 822 269 L 1007 385 M 685 298 L 751 255 M 755 274 L 793 322 M 799 292 L 817 312 872 391 916 423 M 890 452 L 874 440 753 588 742 579 717 602 M 853 609 L 993 734 M 881 550 L 1051 678 1071 655 M 960 576 L 1033 484 M 1078 700 L 1009 781 M 548 640 L 622 557 544 510 561 483 M 412 1042 L 472 1004 M 651 716 L 707 790 720 780';
+      paintPath(ctx, dividers, null, '#514f44', 13);
+      paintPath(ctx, dividers, null, '#b7ae92', 4);
+
+      const roofs = [
+        [111, 436, 315, 67, -1.08], [288, 251, 141, 84, -.78], [458, 198, 210, 88, .71],
+        [497, 50, 176, 57, -.84], [853, 145, 110, 90, -.62], [1007, 437, 101, 61, -.91],
+        [942, 524, 70, 61, -.91], [1109, 444, 116, 70, -.87], [1121, 628, 68, 56, -.87],
+        [133, 656, 84, 78, .30], [259, 694, 80, 70, .30], [97, 902, 100, 90, .48],
+        [237, 931, 74, 70, .60], [323, 981, 76, 71, .60], [344, 847, 95, 79, .56],
+        [697, 490, 74, 62, -.84], [654, 451, 70, 40, -.84], [660, 663, 61, 65, -.79],
+        [453, 657, 74, 62, .58], [503, 591, 102, 99, .56], [571, 784, 155, 84, -.60],
+        [476, 869, 116, 63, .99], [697, 936, 198, 78, -.60], [565, 1006, 105, 65, .97]
+      ];
+      for (const [x, y, w, h, angle] of roofs) roof(ctx, x, y, w, h, angle, 'mansion');
+
+      const basement = 'M 304 541 L 368 440 452 488 385 594 Z';
+      ctx.setLineDash([8, 5]);
+      paintPath(ctx, basement, '#273c3cbb', '#dbca98', 4);
+      ctx.setLineDash([]);
+      paintPath(ctx, 'M 855 675 Q 873 657 891 672 L 942 722 Q 957 738 946 754 L 905 799 Q 897 807 899 818 Q 895 839 875 840 Q 853 841 850 819 Q 848 805 859 792 L 881 769 L 880 735 855 710 Q 843 690 855 675 Z', '#638d89', '#bbc6ab', 4);
+      ctx.fillStyle = '#638d89'; ctx.strokeStyle = '#bbc6ab'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(958, 749, 13, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      paintPath(ctx, 'M 498 1005 L 519 992 553 1047 532 1062 Z', '#638d89', '#bbc6ab', 3);
+      for (const [x, y] of [[111, 675], [181, 801], [259, 714], [1027, 576], [973, 525], [760, 234], [1091, 657], [1017, 782], [787, 797], [826, 751], [756, 985], [287, 388], [310, 371], [574, 511], [795, 505]]) {
+        tree(ctx, x, y, 13, '#4e624b');
+      }
+      ctx.restore();
+
+      mapLabel(ctx, 'POOL', ...mansionPoint(view, [933, 811]), compact);
+      if (!compact) mapLabel(ctx, 'MAIN GATE', ...mansionPoint(view, [1000, 330]), false, { align: 'right' });
+    }
+
+    function drawMap(canvas, zone, counts) {
+      const rect = canvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const compact = canvas.closest('.map-panel').dataset.compact === 'true';
+      const density = Math.min(devicePixelRatio || 1, 2);
+      canvas.width = Math.round(rect.width * density);
+      canvas.height = Math.round(rect.height * density);
+      const ctx = canvas.getContext('2d');
+      ctx.scale(canvas.width / MAP_WIDTH, canvas.height / MAP_HEIGHT);
+      const view = zone === 'mansion' ? mansionView(rect.width, rect.height, compact) : null;
+      terrain(ctx, zone, view);
+      if (view) drawMansion(ctx, compact, view);
+      else drawAirfield(ctx, compact);
+
+      ctx.strokeStyle = '#adcfbf1f'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 50; x <= MAP_WIDTH; x += 50) { ctx.moveTo(x, 0); ctx.lineTo(x, MAP_HEIGHT); }
+      for (let y = 50; y <= MAP_HEIGHT; y += 50) { ctx.moveTo(0, y); ctx.lineTo(MAP_WIDTH, y); }
+      ctx.stroke();
+
+      for (const location of LOCATIONS.filter(item => item.zone === zone)) {
+        const [x, y] = view ? mansionPoint(view, location.pin) : [location.pin[0] * 10, location.pin[1] * 6];
+        if (compact && view) {
+          const marker = canvas.parentElement.querySelector(`[data-jump="${location.id}"]`);
+          const smallOffsets = { basement: [-10, -3], office: [1, 5], 'west-storage': [5, -6] };
+          const [dx, dy] = rect.height < 210 ? (smallOffsets[location.id] || [0, 0]) : [0, 0];
+          marker.style.left = `calc(${x / 10}% + ${dx}px)`;
+          marker.style.top = `calc(${y / 6}% + ${dy}px)`;
+        }
+        if (!compact) {
+          const card = document.getElementById(`location-${location.id}`);
+          const cardX = card.offsetLeft * MAP_WIDTH / rect.width;
+          const cardY = card.offsetTop * MAP_HEIGHT / rect.height;
+          const active = location.id !== 'office' && Object.values(counts[location.id]).some(Boolean);
+          ctx.strokeStyle = active ? '#a4f3d4' : '#91bdb6';
+          ctx.lineWidth = active ? 2 : 1.3; ctx.setLineDash([5, 4]);
+          ctx.beginPath(); ctx.moveTo(cardX, cardY); ctx.lineTo(x, y); ctx.stroke(); ctx.setLineDash([]);
+          ctx.fillStyle = '#142d31'; ctx.beginPath(); ctx.arc(x, y, 8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = active ? '#a4f3d4' : '#91bdb6'; ctx.beginPath(); ctx.arc(x, y, 2.5, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+
+      if (!view) {
+        const northX = compact ? 918 : 946;
+        ctx.fillStyle = '#bdd9d3';
+        paintPath(ctx, `M ${northX} 56 l -7 24 7 -5 7 5 Z`, '#c0dcd7', '#1e373b', 1);
+        mapLabel(ctx, 'N', northX, 38, compact);
+      }
+      if (!compact) mapLabel(ctx, zone === 'airfield' ? 'AIRFIELD COAST' : 'COMPOUND COAST', 36, 580, false, { align: 'left', color: '#a1bbb9' });
+    }
+  </script>
+  <script id="planner-ui">
+    const $ = id => document.getElementById(id);
+    const STORAGE_KEY = 'cayo-perico-loot-planner/v1';
+    const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+    const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 1 });
+    const EXAMPLE = {
+      'hangar-lower': { cocaine: 2 },
+      'hangar-upper': { weed: 1 },
+      'north-storage': { gold: 1 },
+      'west-storage': { gold: 1, cash: 1 },
+      'south-storage': { gold: 1, painting: 1 },
+      basement: { gold: 1 }
+    };
+
+    function loadState() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_KEY)); }
+      catch { return null; }
+    }
+
+    const saved = loadState();
+    let counts = cleanCounts(saved?.counts);
+    let crew = [2, 3, 4].includes(saved?.crew) ? saved.crew : 2;
+    let activeZone = Object.hasOwn(ZONES, saved?.zone) ? saved.zone : 'airfield';
+    let beforeClear = null;
+
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ counts, crew, zone: activeZone })); }
+      catch { /* The planner remains usable if the browser blocks local storage. */ }
+    }
+
+    function lootDot(type) {
+      return `<i class="loot-dot" style="--loot:${LOOT[type].color}" aria-hidden="true"></i>`;
+    }
+
+    for (const zone of Object.keys(ZONES)) {
+      const panel = $(`${zone}-panel`);
+      const locations = LOCATIONS.filter(location => location.zone === zone);
+      if (zone === 'mansion') locations.sort((a, b) => a.mapOrder - b.mapOrder);
+      panel.querySelector('.map-points').innerHTML = locations.map((location, index) => `
+        <article class="location" id="location-${location.id}" aria-labelledby="title-${location.id}" tabindex="-1" style="--x:${location.card[0]}%; --y:${location.card[1]}%">
+          <div class="location-title">
+            ${zone === 'airfield' ? `<span class="location-index" aria-hidden="true">${String(index + 1).padStart(2, '0')}</span>` : ''}
+            <h3 id="title-${location.id}">${location.name}</h3>
+            ${location.id === 'office' ? '' : '<span class="location-slots"></span>'}
+          </div>
+          ${location.id === 'office' ? '' : `<div class="location-counters">
+            ${location.loot.map(type => `
+              <div class="loot-row" data-type="${type}">
+                <span class="loot-label">${lootDot(type)}${LOOT[type].name}</span>
+                <button class="step" type="button" data-location="${location.id}" data-delta="-1" aria-label="Remove ${LOOT[type].name} from ${location.name}">−</button>
+                <output aria-label="${LOOT[type].name} at ${location.name}" aria-live="off">0</output>
+                <button class="step" type="button" data-location="${location.id}" data-delta="1" aria-label="Add ${LOOT[type].name} at ${location.name}">+</button>
+              </div>`).join('')}
+          </div>`}
+        </article>`).join('');
+      panel.querySelector('.pin-layer').innerHTML = locations.map((location, index) => `
+        <button class="map-pin" type="button" data-jump="${location.id}" aria-label="Show ${location.name} counters" ${zone === 'airfield' ? `style="left:${location.pin[0]}%; top:${location.pin[1]}%"` : ''}>${location.marker || index + 1}</button>`).join('');
+    }
+    $('loot-legend').innerHTML = Object.entries(LOOT).map(([type, loot]) => `<span>${lootDot(type)}${loot.name}</span>`).join('');
+    $('table-rows').innerHTML = LOOT_PRIORITY.map(type => {
+      const loot = LOOT[type];
+      return `<tr><th scope="row">${lootDot(type)}${loot.name}</th><td>${money.format(loot.value)}</td><td>${bagFill(loot.size)}</td></tr>`;
+    }).join('');
+
+    function rowsIn(location) {
+      return Object.values(counts[location.id]).reduce((sum, amount) => sum + amount, 0);
+    }
+
+    function canAdd(location, type) {
+      const room = counts[location.id];
+      return type === 'painting' ? room.painting < location.paintings
+        : rowsIn(location) - (room.painting || 0) < location.tables;
+    }
+
+    function updateCounters() {
+      let scoped = 0;
+      let maximum = 0;
+      for (const location of LOCATIONS) {
+        if (location.id === 'office') continue;
+        const element = $(`location-${location.id}`);
+        const amount = rowsIn(location);
+        const capacity = location.tables + location.paintings;
+        const summary = element.querySelector('.location-slots');
+        summary.textContent = `${amount}/${capacity}`;
+        summary.setAttribute('aria-label', `${amount} of ${capacity} spots scoped`);
+        element.dataset.filled = amount > 0;
+        for (const row of element.querySelectorAll('.loot-row')) {
+          const type = row.dataset.type;
+          row.querySelector('output').value = counts[location.id][type];
+          row.querySelector('[data-delta="-1"]').setAttribute('aria-disabled', String(counts[location.id][type] === 0));
+          row.querySelector('[data-delta="1"]').setAttribute('aria-disabled', String(!canAdd(location, type)));
+        }
+        if (location.zone === activeZone) {
+          scoped += amount;
+          maximum += capacity;
+        }
+      }
+      $('map-scoped').textContent = `${scoped} / ${maximum} ${ZONES[activeZone]} slots scoped`;
+    }
+
+    function bagFill(amount) {
+      return `${number.format(amount * 100 / BAG_SIZE)}%`;
+    }
+
+    function stepDescription(step, showPlayer = false) {
+      const fill = bagFill(step.amount);
+      const stack = step.available > 1 ? ` · #${step.stack}` : '';
+      const remains = step.fromRemainder ? ' · Remainder' : '';
+      const instruction = step.amount < LOOT[step.type].size && step.fillsBag ? '<small>Fill bag</small>'
+        : step.stopsEarly ? `<small title="Stop when the bag reaches ${bagFill(step.bagAfter)}">To ${bagFill(step.bagAfter)}</small>` : '';
+      const label = showPlayer ? `Player ${step.player + 1} · ` : '';
+      const row = `<span class="pickup-number" aria-label="Crew pickup ${step.order}">${String(step.order).padStart(2, '0')}</span>
+        <span><b>${lootDot(step.type)}${label}${LOOT[step.type].name}${stack}</b><small>${step.location.name}${remains}</small></span>
+        <span class="pickup-amount"><span>${fill} bag</span>${instruction}</span>`;
+      return showPlayer ? `<li><div class="pickup-link">${row}</div></li>`
+        : `<li><button class="pickup-link" type="button" data-jump="${step.location.id}">${row}</button></li>`;
+    }
+
+    function pickupStops(pickups) {
+      const stops = [];
+      for (const { location } of pickups) {
+        const label = location.id.startsWith('hangar-') ? 'Hangar' : location.name;
+        if (label !== stops.at(-1)) stops.push(label);
+      }
+      return stops;
+    }
+
+    function stopList(stops) {
+      return stops.map((label, index) =>
+        `<li>${index ? '<span class="stop-arrow" aria-hidden="true">›</span>' : ''}<span class="stop-name">${label}</span></li>`).join('');
+    }
+
+    function updateCrewOrder(pickups) {
+      const stops = pickupStops(pickups);
+      $('loot-stops').hidden = stops.length === 0;
+      $('stop-list').innerHTML = stopList(stops);
+      $('show-crew-order').disabled = pickups.length === 0;
+      $('crew-order-list').innerHTML = pickups.map(step => stepDescription(step, true)).join('');
+    }
+
+    function updatePlan() {
+      const plan = getLootPlan(counts, crew);
+      const pickups = plan.bags.flatMap(bag => bag.steps).sort((a, b) => a.order - b.order);
+      updateCrewOrder(pickups);
+      const stacks = LOCATIONS.filter(location => location.id !== 'office').reduce((sum, location) => sum + rowsIn(location), 0);
+      const filled = plan.bags.filter(bag => bag.size === BAG_SIZE).length;
+      $('clear').textContent = beforeClear ? 'Undo clear' : 'Clear loot';
+      $('clear').disabled = !stacks && !beforeClear;
+      $('clear').hidden = $('clear').disabled;
+      $('example').hidden = stacks > 0;
+
+      const shortage = stacks > 0 && plan.bags[0].size < BAG_SIZE;
+      const first = pickups[0];
+      const startsAtAirfield = first?.stop === 0;
+      const start = startsAtAirfield ? `Airfield filler · Player ${first.player + 1} starts.` : 'Start at the Mansion.';
+      $('plan-status').dataset.warning = shortage;
+      $('plan-status').textContent = !stacks ? 'Add scoped loot on either map.' : shortage
+        ? `${startsAtAirfield ? 'Airfield first. ' : ''}Player 1 needs ${bagFill(BAG_SIZE - plan.bags[0].size)} more to fill their bag.`
+        : start;
+      $('plan-announcement').textContent = `${filled} of ${crew} bags full. ${$('plan-status').textContent}`;
+
+      const cards = plan.bags.map((bag, index) => {
+        const player = index + 1;
+        const percent = bag.size * 100 / BAG_SIZE;
+        const stops = bag.steps.length ? `<ol class="player-stops stop-sequence" aria-label="Player ${player} pickup order" role="list">${stopList(pickupStops(bag.steps))}</ol>` : '';
+        const list = bag.steps.length
+          ? `<span class="bag-value">${money.format(bag.value)} in bag</span><ol class="pickup-list">${bag.steps.map(step => stepDescription(step)).join('')}</ol>`
+          : `<p>${shortage && index > 0 ? 'Wait until Player 1’s bag is full.' : stacks ? 'No loot assigned to this player.' : 'Nothing assigned yet.'}</p>`;
+        return `<section class="player" data-player="${index}" data-full="${bag.size === BAG_SIZE}" aria-label="Player ${player}">
+          <div class="player-header">
+            <span class="player-name">Player ${player}</span><span class="player-percent">${bagFill(bag.size)}</span>
+            ${stops}<span class="bag-meter" aria-hidden="true"><span style="width:${percent}%"></span></span>
+          </div><div class="player-content">${list}</div></section>`;
+      });
+      $('workspace').dataset.extra = crew > 2;
+      $('crew-extra').hidden = crew <= 2;
+      $('players').innerHTML = cards.slice(0, 2).join('');
+      $('extra-players').innerHTML = cards.slice(2).join('');
+    }
+
+    function redraw() {
+      const canvas = $(`${activeZone}-panel`).querySelector('.map-canvas');
+      const panel = canvas.closest('.map-panel');
+      panel.dataset.compact = matchMedia('(max-width: 970px)').matches || panel.clientWidth < 560;
+      drawMap(canvas, activeZone, counts);
+    }
+
+    function selectZone(zone, focusTab = false) {
+      activeZone = zone;
+      for (const item of Object.keys(ZONES)) {
+        $(`${item}-panel`).hidden = item !== zone;
+        const tab = $(`${item}-tab`);
+        tab.setAttribute('aria-selected', String(item === zone));
+        tab.tabIndex = item === zone ? 0 : -1;
+      }
+      if (focusTab) $(`${zone}-tab`).focus();
+      updateCounters();
+      redraw();
+      saveState();
+    }
+
+    function refresh() {
+      updateCounters();
+      updatePlan();
+      redraw();
+      saveState();
+    }
+
+    for (const input of document.querySelectorAll('input[name="crew"]')) {
+      input.checked = Number(input.value) === crew;
+      input.addEventListener('change', () => {
+        crew = Number(input.value);
+        updatePlan();
+        saveState();
+      });
+    }
+    for (const zone of Object.keys(ZONES)) $(`${zone}-tab`).addEventListener('click', () => selectZone(zone));
+    document.querySelector('.map-tabs').addEventListener('keydown', event => {
+      const targetZone = { ArrowLeft: activeZone === 'airfield' ? 'mansion' : 'airfield',
+        ArrowRight: activeZone === 'airfield' ? 'mansion' : 'airfield', Home: 'airfield', End: 'mansion' }[event.key];
+      if (!targetZone) return;
+      event.preventDefault();
+      selectZone(targetZone, true);
+    });
+
+    document.querySelector('.workspace').addEventListener('click', event => {
+      const step = event.target.closest('.step');
+      if (step) {
+        if (step.getAttribute('aria-disabled') === 'true') return;
+        const { type } = step.closest('.loot-row').dataset;
+        counts[step.dataset.location][type] += Number(step.dataset.delta);
+        beforeClear = null;
+        refresh();
+        return;
+      }
+      const jump = event.target.closest('[data-jump]');
+      if (jump) {
+        const location = LOCATION_BY_ID[jump.dataset.jump];
+        selectZone(location.zone);
+        const card = $(`location-${location.id}`);
+        card.focus({ preventScroll: true });
+        card.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+      }
+    });
+
+    $('example').addEventListener('click', () => {
+      counts = cleanCounts(EXAMPLE);
+      beforeClear = null;
+      refresh();
+      $(`${activeZone}-tab`).focus({ preventScroll: true });
+    });
+    $('clear').addEventListener('click', () => {
+      if (beforeClear) {
+        counts = beforeClear;
+        beforeClear = null;
+      } else {
+        beforeClear = counts;
+        counts = cleanCounts();
+      }
+      refresh();
+    });
+    $('show-values').addEventListener('click', () => $('loot-values').showModal());
+    $('show-crew-order').addEventListener('click', () => $('crew-order').showModal());
+    selectZone(activeZone);
+    updatePlan();
+    const mapObserver = new ResizeObserver(redraw);
+    for (const canvas of document.querySelectorAll('.map-canvas')) mapObserver.observe(canvas);
+  </script>
+</body>
+</html>
